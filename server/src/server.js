@@ -14,7 +14,12 @@ const startServer = async() => {
          console.log(`Health check: http://localhost:${PORT}/api/health`);
      });
    } catch(error) {
-    console.error("Server startup failed:", error.name);
+    console.error("Error type:", error.name);
+
+     console.error("Error code:", error.code);
+
+     console.error("Error message:", String(error.message).replace( /mongodb(?:\+srv)?:\/\/[^\s]+/gi,
+        "[REDACTED_URI]"));
 
     process.exit(1);
    }
