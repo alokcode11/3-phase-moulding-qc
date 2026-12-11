@@ -1,9 +1,4 @@
-import {
-  randomBytes,
-  scrypt,
-  timingSafeEqual,
-  timingsafeEqual,
-} from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
 // convert callback-based scrypt into an async function
@@ -16,11 +11,11 @@ const OPTIONS = {
   N: 32768,
   r: 8,
   p: 3,
-  maxmen: 64 * 1024 * 1024,
+  maxmem: 64 * 1024 * 1024,
 };
 
 // Secure password hash generator
-export async function hashpassword(password) {
+export async function hashPassword(password) {
   if (
     typeof password !== "string" ||
     password.length < 6 ||
@@ -35,7 +30,7 @@ export async function hashpassword(password) {
   //Generate the password hash using scrypt
   const hash = await scryptAsync(password, salt, KEY_LENGTH, OPTIONS);
 
-  return `scrypt-v1:${salt}:${hash.tostring("hex")}`;
+  return `scrypt-v1:${salt}:${hash.toString("hex")}`;
 }
 
 //Verify password during login
