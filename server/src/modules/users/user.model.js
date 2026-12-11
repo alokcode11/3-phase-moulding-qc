@@ -54,7 +54,7 @@ const userSchema = new mongoose.Schema({
     ref: "Location",
   }], 
 
-  assignedPlant: [{
+  assignedPlants: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: "Plant"
   }],
