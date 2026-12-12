@@ -25,7 +25,7 @@ test("rejects a wrong password", async () => {
 test("uses a fresh salt for the same password", async() => {
     const first = await hashPassword("sample-A");
 
-    const second = await hashPassword("sample-B");
+    const second = await hashPassword("sample-A");
     
     assert.notEqual(first.split(":")[1], second.split(":")[1]);
 });
