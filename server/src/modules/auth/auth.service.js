@@ -23,18 +23,10 @@ export async function authenticateUser(input) {
     if (!matches || user?.isActive !== true) {
         return null;
     }
-
-    return {
-        id: String(user._id),
-        name: user.name,
-        role: user.role,
-    };
-
     // Only expose fields needed by the session and dashboard.
     return {
         id: String(user._id),
         name: user.name,
         role: user.role,
     };
-
 }
