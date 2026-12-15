@@ -1,4 +1,4 @@
-import { success, ZodError } from "zod"
+import { ZodError } from "zod"
 import { authenticateUser } from "./auth.service.js"
 
 export async function login(req, res) {

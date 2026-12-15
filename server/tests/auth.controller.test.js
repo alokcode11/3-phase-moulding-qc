@@ -1,19 +1,14 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { once } from "node:events"
-import express from "express"
 
-import { login } from "../src/modules/auth/auth.controller.js"
+import app from "../src/app.js"
 import User from "../src/modules/users/user.model.js"
 import { hashPassword } from "../src/utils/password.js"
 
 
 test("Login HTTP response", async (t) => {
-    // temp express server for testing
-    const app = express();
-
-    app.use(express.json());
-    app.post("/login", login);
+   
 
     const server = app.listen(0, "127.0.0.1");
 
@@ -37,7 +32,7 @@ test("Login HTTP response", async (t) => {
 
     //Send HTTP request and verify the response 
     async function post(body, status, expected) {
-        const url = `http://127.0.0.1:${server.address().port}/login`;
+        const url = `http://127.0.0.1:${server.address().port}/api/auth/login`;
 
         const res = await fetch(url, {
             method: "POST",
@@ -57,12 +52,25 @@ test("Login HTTP response", async (t) => {
     // Mock only the db operation
     const db = t.mock.method(User.collection, "findOne", async () => null);
 
-    // Test invalid input 
+     // Test 1: Empty JSON body
     await post({}, 400, {
         success: false,
         message: "Invalid login input.",
     });
 
+    // Test 2: Missing email
+    await post({ password: input.password }, 400, {
+        success: false,
+        message: "Invalid login input.",
+    });
+
+    // Test 3: Missing password
+    await post({ email: input.email }, 400, {
+        success: false,
+        message: "Invalid login input.",
+    });
+
+    // Verify invalid requests never reach the database
     assert.equal(db.mock.callCount(), 0);
 
     //Test an unknown user. 
