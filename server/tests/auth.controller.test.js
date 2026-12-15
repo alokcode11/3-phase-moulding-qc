@@ -3,12 +3,12 @@ import assert from "node:assert/strict"
 import { once } from "node:events"
 import express from "express"
 
-import { login } from "../src/modules/auth/auth.controller"
-import User from "../src/modules/users/user.model"
-import { hashPassword } from "../src/utils/password"
-import { email, success } from "zod"
+import { login } from "../src/modules/auth/auth.controller.js"
+import User from "../src/modules/users/user.model.js"
+import { hashPassword } from "../src/utils/password.js"
 
-test("Login HTTP response", async(t) => {
+
+test("Login HTTP response", async (t) => {
     // temp express server for testing
     const app = express();
 
@@ -28,9 +28,9 @@ test("Login HTTP response", async(t) => {
     };
 
     const profile = {
-        id : "123",
-        name : "QA", 
-        role : "OPERATIONS",
+        id: "123",
+        name: "QA",
+        role: "OPERATIONS",
     };
 
     const hash = await hashPassword(input.password);
@@ -40,7 +40,7 @@ test("Login HTTP response", async(t) => {
         const url = `http://127.0.0.1:${server.address().port}/login`;
 
         const res = await fetch(url, {
-            method: "POST", 
+            method: "POST",
             headers: {
                 "content-Type": "application/json",
             },
@@ -55,7 +55,7 @@ test("Login HTTP response", async(t) => {
     }
 
     // Mock only the db operation
-    const db = t.mock.method(User.collection, "findOne", async() => {null});
+    const db = t.mock.method(User.collection, "findOne", async () => null);
 
     // Test invalid input 
     await post({}, 400, {
@@ -74,10 +74,10 @@ test("Login HTTP response", async(t) => {
     // Test successfull authentication.
     db.mock.mockImplementation(async () => ({
         _id: profile.id,
-          name: profile.name,
-          role: profile.role,
-          isActive: true,
-          passwordHash: hash,
+        name: profile.name,
+        role: profile.role,
+        isActive: true,
+        passwordHash: hash,
     }));
 
     await post(input, 200, {
@@ -86,7 +86,7 @@ test("Login HTTP response", async(t) => {
     });
 
     //Test db failure
-    db.mock.mockImplementation(async() => {
+    db.mock.mockImplementation(async () => {
         throw new Error("Internal database details.");
     });
 
