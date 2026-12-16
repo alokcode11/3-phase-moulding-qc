@@ -2,13 +2,20 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { once } from "node:events"
 
-import app from "../src/app.js"
+import session from "express-session";
+import createApp from "../src/app.js";
 import User from "../src/modules/users/user.model.js"
 import { hashPassword } from "../src/utils/password.js"
 
 
 test("Login HTTP response", async (t) => {
-   
+
+    // Test without Atlas or real credentials.
+    const app = createApp(new session.MemoryStore(), {
+        SESSION_SECRET: "a".repeat(64),
+        NODE_ENV: "development",
+        CLIENT_ORIGIN: "http://localhost:5173",
+    });
 
     const server = app.listen(0, "127.0.0.1");
 
@@ -44,6 +51,11 @@ test("Login HTTP response", async (t) => {
 
         assert.equal(res.status, status);
 
+        // Failed login attempts must not issue a session cookie.
+        if (status !== 200) {
+            assert.equal(res.headers.get("set-cookie"), null);
+        }
+
         assert.equal(res.headers.get("cache-control"), "no-store");
 
         assert.deepEqual(await res.json(), expected);
@@ -52,7 +64,7 @@ test("Login HTTP response", async (t) => {
     // Mock only the db operation
     const db = t.mock.method(User.collection, "findOne", async () => null);
 
-     // Test 1: Empty JSON body
+    // Test 1: Empty JSON body
     await post({}, 400, {
         success: false,
         message: "Invalid login input.",
