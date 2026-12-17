@@ -228,8 +228,11 @@ test("Login HTTP response", async (t) => {
 });
 
 test("GET /me checks live permissions and revokes inactive sessions", async (t) => {
-    // Create an isolated application for testing.
-    const app = createApp(new session.MemoryStore(), {
+    
+    // Keep the store accessible for session expiry testing.
+    const store = new session.MemoryStore();
+
+    const app = createApp(store, {
         SESSION_SECRET: "a".repeat(64),
         NODE_ENV: "development",
         CLIENT_ORIGIN: "http://localhost:5173",
@@ -337,4 +340,51 @@ test("GET /me checks live permissions and revokes inactive sessions", async (t) 
     user.isActive = true;
 
     assert.equal((await me(cookie)).status, 401);
+
+    await t.test("Reject expired login with a live cookie", async () => {
+    // Create a fresh authenticated session.
+    const login = await fetch(url + "/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+    });
+
+    assert.equal(login.status, 200);
+
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+
+    // Confirm the session works before expiry.
+    assert.equal((await me(cookie)).status, 200);
+
+    // Age the login while keeping the cookie valid.
+    const records = await promisify(store.all).call(store);
+    const [[sid, record]] = Object.entries(records);
+
+    record.authenticatedAt = Date.now() - 30 * 60000;
+
+    await promisify(store.set).call(store, sid, record);
+
+    // Verify expiry is checked before querying the user.
+    const count = db.mock.callCount();
+
+    const denied = await me(cookie);
+
+    assert.equal(denied.status, 401);
+
+    assert.match(
+        denied.headers.get("set-cookie"),
+        /^moulding\.sid=;/
+    );
+
+    assert.equal(db.mock.callCount(), count);
+
+    // Verify the expired session was destroyed.
+    assert.equal(
+        await promisify(store.length).call(store),
+        0
+    );
+
+    // Reject subsequent attempts with the old cookie.
+    assert.equal((await me(cookie)).status, 401);
+});
 });

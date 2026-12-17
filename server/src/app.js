@@ -33,8 +33,14 @@ export default function createApp(store, env = process.env) {
         });
     });
 
-    // Attach the session before authentication routes.
-    app.use(session(buildSessionOptions(store, env)));
+    // Build session options once during application startup.
+    const options = buildSessionOptions(store, env);
+
+    // Make the configured lifetime available to authentication middleware.
+    app.locals.sessionLimitMs = options.cookie.maxAge;
+
+    // Attach session middleware before authentication routes.
+    app.use(session(options));
 
     // Register authentication routes.
     app.use("/api/auth", authRoutes);

@@ -21,9 +21,23 @@ export async function requireAuth(req, res, next) {
     }
 
     try {
-        // Read current permissions from the database.
+        // Enforce both the original login limit and the current policy.
+        const start = req.session.authenticatedAt;
+        const original = req.session.cookie.originalMaxAge;
+        const limit = req.app.locals.sessionLimitMs;
+        const now = Date.now();
+
+        // Reject invalid timestamps and expired sessions.
+        const validTime =
+            Number.isSafeInteger(start) && start > 0 && start <= now &&
+            Number.isSafeInteger(original) && original > 0 &&
+            Number.isSafeInteger(limit) && limit > 0 &&
+            now - start < Math.min(original, limit);
+
+        // Read current permissions only for valid sessions.
         const user =
-            typeof id === "string" && /^[a-f0-9]{24}$/i.test(id)
+            validTime &&
+                typeof id === "string" && /^[a-f0-9]{24}$/i.test(id)
                 ? await User.findById(id)
                     .select("name role isActive")
                     .lean()
