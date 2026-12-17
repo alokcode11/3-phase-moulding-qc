@@ -157,6 +157,65 @@ test("Login HTTP response", async (t) => {
 
     write.mock.restore();
 
+    await t.test("Logout invalidates the current cookie", async (t) => {
+        const url = `http://127.0.0.1:${server.address().port}/api/auth`;
+
+        const cookie = second.split(";")[0];
+
+        const logout = () => fetch(url + "/logout", {
+            method: "POST",
+            headers: {
+                cookie,
+                "X-QC-Request": "1",
+            },
+        });
+
+        // A missing header must not end the session.
+        const blocked = await fetch(url + "/logout", {
+            method: "POST",
+            headers: { cookie },
+        });
+
+        assert.equal(blocked.status, 403);
+
+        // Simulate a failed deletion, then retry.
+        const failure = t.mock.method(
+            store,
+            "destroy",
+            (id, done) => {
+                done(new Error("Mock outage"));
+            }
+        );
+
+        assert.equal((await logout()).status, 500);
+
+        failure.mock.restore();
+
+        // Verify successful logout and cookie removal.
+        const result = await logout();
+
+        assert.equal(result.status, 204);
+
+        assert.match(
+            result.headers.get("set-cookie"),
+            /^moulding\.sid=;/
+        );
+
+        assert.equal(
+            await promisify(store.length).call(store),
+            0
+        );
+
+        // Replay the old cookie and repeat logout.
+        const replay = await fetch(url + "/me", {
+            headers: { cookie },
+        });
+
+        assert.equal(replay.status, 401);
+
+        assert.equal((await logout()).status, 204);
+    });
+
     //Test db failure
     db.mock.mockImplementation(async () => {
         throw new Error("Internal database details.");
@@ -169,113 +228,113 @@ test("Login HTTP response", async (t) => {
 });
 
 test("GET /me checks live permissions and revokes inactive sessions", async (t) => {
-  // Create an isolated application for testing.
-  const app = createApp(new session.MemoryStore(), {
-    SESSION_SECRET: "a".repeat(64),
-    NODE_ENV: "development",
-    CLIENT_ORIGIN: "http://localhost:5173",
-  });
-
-  const server = app.listen(0, "127.0.0.1");
-
-  t.after(() => server.close());
-
-  await once(server, "listening");
-
-  const url = `http://127.0.0.1:${server.address().port}/api/auth`;
-
-  // Use a valid MongoDB ID and a dummy account.
-  const id = "1234567890abcdef12345678";
-
-  const input = {
-    email: "qa@pgel.in",
-    password: "DemoPass",
-  };
-
-  const user = {
-    _id: id,
-    name: "QA",
-    role: "OPERATIONS",
-    isActive: true,
-    passwordHash: await hashPassword(input.password),
-  };
-
-  // Simulate database availability.
-  let offline = false;
-
-  const db = t.mock.method(
-    User.collection,
-    "findOne",
-    async () => {
-      if (offline) {
-        throw new Error("Mock outage");
-      }
-
-      return { ...user };
-    }
-  );
-
-  // Helper to request current user details.
-  const me = (cookie = "") =>
-    fetch(url + "/me", {
-      headers: { cookie },
+    // Create an isolated application for testing.
+    const app = createApp(new session.MemoryStore(), {
+        SESSION_SECRET: "a".repeat(64),
+        NODE_ENV: "development",
+        CLIENT_ORIGIN: "http://localhost:5173",
     });
 
-  // Test 1: Reject requests without authentication.
-  assert.equal((await me()).status, 401);
+    const server = app.listen(0, "127.0.0.1");
 
-  assert.equal(db.mock.callCount(), 0);
+    t.after(() => server.close());
 
-  // Test 2: Authenticate the dummy user.
-  const login = await fetch(url + "/login", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(input),
-  });
+    await once(server, "listening");
 
-  assert.equal(login.status, 200);
+    const url = `http://127.0.0.1:${server.address().port}/api/auth`;
 
-  const cookie = login.headers
-    .get("set-cookie")
-    .split(";")[0];
+    // Use a valid MongoDB ID and a dummy account.
+    const id = "1234567890abcdef12345678";
 
-  // Test 3: Verify updated role without another login.
-  user.role = "MANAGEMENT";
+    const input = {
+        email: "qa@pgel.in",
+        password: "DemoPass",
+    };
 
-  const res = await me(cookie);
+    const user = {
+        _id: id,
+        name: "QA",
+        role: "OPERATIONS",
+        isActive: true,
+        passwordHash: await hashPassword(input.password),
+    };
 
-  assert.equal(res.status, 200);
+    // Simulate database availability.
+    let offline = false;
 
-  assert.equal(
-    res.headers.get("cache-control"),
-    "no-store"
-  );
+    const db = t.mock.method(
+        User.collection,
+        "findOne",
+        async () => {
+            if (offline) {
+                throw new Error("Mock outage");
+            }
 
-  assert.deepEqual(await res.json(), {
-    success: true,
-    user: {
-      id,
-      name: "QA",
-      role: "MANAGEMENT",
-    },
-  });
+            return { ...user };
+        }
+    );
 
-  // Test 4: Handle database failure.
-  offline = true;
+    // Helper to request current user details.
+    const me = (cookie = "") =>
+        fetch(url + "/me", {
+            headers: { cookie },
+        });
 
-  assert.equal((await me(cookie)).status, 500);
+    // Test 1: Reject requests without authentication.
+    assert.equal((await me()).status, 401);
 
-  offline = false;
+    assert.equal(db.mock.callCount(), 0);
 
-  // Test 5: Reject a deactivated account.
-  user.isActive = false;
+    // Test 2: Authenticate the dummy user.
+    const login = await fetch(url + "/login", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(input),
+    });
 
-  assert.equal((await me(cookie)).status, 401);
+    assert.equal(login.status, 200);
 
-  // Test 6: Reactivation must not restore a destroyed session.
-  user.isActive = true;
+    const cookie = login.headers
+        .get("set-cookie")
+        .split(";")[0];
 
-  assert.equal((await me(cookie)).status, 401);
+    // Test 3: Verify updated role without another login.
+    user.role = "MANAGEMENT";
+
+    const res = await me(cookie);
+
+    assert.equal(res.status, 200);
+
+    assert.equal(
+        res.headers.get("cache-control"),
+        "no-store"
+    );
+
+    assert.deepEqual(await res.json(), {
+        success: true,
+        user: {
+            id,
+            name: "QA",
+            role: "MANAGEMENT",
+        },
+    });
+
+    // Test 4: Handle database failure.
+    offline = true;
+
+    assert.equal((await me(cookie)).status, 500);
+
+    offline = false;
+
+    // Test 5: Reject a deactivated account.
+    user.isActive = false;
+
+    assert.equal((await me(cookie)).status, 401);
+
+    // Test 6: Reactivation must not restore a destroyed session.
+    user.isActive = true;
+
+    assert.equal((await me(cookie)).status, 401);
 });
