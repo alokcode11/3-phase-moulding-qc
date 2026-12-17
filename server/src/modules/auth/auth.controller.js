@@ -64,3 +64,11 @@ async function startLoginSession(req, userId) {
         throw error;
     }
 }
+
+// Return only the profile verified by requireAuth.
+export function getMe(req, res) {
+  return res.status(200).json({
+    success: true,
+    user: req.user,
+  });
+}
