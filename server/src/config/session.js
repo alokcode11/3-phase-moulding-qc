@@ -12,6 +12,13 @@ export function buildSessionOptions(store, env = process.env) {
         throw new Error("Session store is required");
     }
 
+    // Keep the standard login cookie short-lived.
+    const minutes = env.SESSION_COOKIE_MINUTES ?? "30";
+
+    if (!/^[1-9][0-9]*$/.test(minutes) || Number(minutes) > 60) {
+        throw new Error("SESSION_COOKIE_MINUTES must be 1 to 60");
+    }
+
     return {
         name: "moulding.sid",
 
@@ -31,8 +38,8 @@ export function buildSessionOptions(store, env = process.env) {
             // Allow HTTP only for local development
             secure: env.NODE_ENV !== "development",
 
-            // Cookie lifetime of 30 minutes.
-            maxAge: 30 * 60 * 1000,
+            // Convert minutes to milliseconds.
+            maxAge: Number(minutes) * 60000,
         },
     };
 }

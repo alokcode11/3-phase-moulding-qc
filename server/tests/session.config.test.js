@@ -49,3 +49,36 @@ test("rejects invalid configuration", () => {
     /store/
   );
 });
+
+// Verify default and configurable cookie durations.
+test("uses the default and configured cookie lifetime", () => {
+  assert.equal(
+    buildSessionOptions(store, env).cookie.maxAge,
+    1800000
+  );
+
+  for (const minutes of ["1", "15", "60"]) {
+    const options = buildSessionOptions(store, {
+      ...env,
+      SESSION_COOKIE_MINUTES: minutes,
+    });
+
+    assert.equal(
+      options.cookie.maxAge,
+      Number(minutes) * 60000
+    );
+  }
+});
+
+// Reject unsafe or malformed session durations.
+test("rejects invalid cookie lifetimes", () => {
+  for (const value of ["", "0", "-1", "1.5", "15m", "61"]) {
+    assert.throws(
+      () => buildSessionOptions(store, {
+        ...env,
+        SESSION_COOKIE_MINUTES: value,
+      }),
+      /SESSION_COOKIE_MINUTES/
+    );
+  }
+});
