@@ -1,3 +1,4 @@
+import { promisify } from "node:util";
 import test from "node:test"
 import assert from "node:assert/strict"
 import { once } from "node:events"
@@ -10,8 +11,10 @@ import { hashPassword } from "../src/utils/password.js"
 
 test("Login HTTP response", async (t) => {
 
-    // Test without Atlas or real credentials.
-    const app = createApp(new session.MemoryStore(), {
+    // Keep a reference to inspect stored sessions during tests.
+    const store = new session.MemoryStore();
+
+    const app = createApp(store, {
         SESSION_SECRET: "a".repeat(64),
         NODE_ENV: "development",
         CLIENT_ORIGIN: "http://localhost:5173",
@@ -38,13 +41,14 @@ test("Login HTTP response", async (t) => {
     const hash = await hashPassword(input.password);
 
     //Send HTTP request and verify the response 
-    async function post(body, status, expected) {
+    async function post(body, status, expected, cookie = "") {
         const url = `http://127.0.0.1:${server.address().port}/api/auth/login`;
 
         const res = await fetch(url, {
             method: "POST",
             headers: {
-                "content-Type": "application/json",
+                "Content-Type": "application/json",
+                Cookie: cookie,
             },
             body: JSON.stringify(body),
         });
@@ -59,6 +63,9 @@ test("Login HTTP response", async (t) => {
         assert.equal(res.headers.get("cache-control"), "no-store");
 
         assert.deepEqual(await res.json(), expected);
+
+        // Return the response cookie for session verification.
+        return res.headers.get("set-cookie");
     }
 
     // Mock only the db operation
@@ -100,10 +107,55 @@ test("Login HTTP response", async (t) => {
         passwordHash: hash,
     }));
 
-    await post(input, 200, {
+    // Verify successful login and cookie creation.
+    const ok = {
         success: true,
         user: profile,
+    };
+
+    const first = await post(input, 200, ok);
+
+    assert.match(first, /^moulding\.sid=/);
+    assert.match(first, /HttpOnly/i);
+    assert.match(first, /SameSite=Lax/i);
+
+    // Reuse the first cookie to verify session ID rotation.
+    const [oldCookie] = first.split(";");
+
+    const second = await post(input, 200, ok, oldCookie);
+
+    assert.match(second, /^moulding\.sid=/);
+
+    assert.ok(second.split(";")[0] !== oldCookie);
+
+    // Verify only the new session remains in the store.
+    const records = Object.values(
+        await promisify(store.all).call(store)
+    );
+
+    assert.equal(records.length, 1);
+
+    assert.equal(records[0].userId, profile.id);
+
+    assert.ok(
+        Number.isSafeInteger(records[0].authenticatedAt)
+    );
+
+    // Verify that session storage failure rejects login.
+    const write = t.mock.method(
+        store,
+        "set",
+        (id, data, done) => {
+            done(new Error("Test write failure"));
+        }
+    );
+
+    await post(input, 500, {
+        success: false,
+        message: "Unable to process login.",
     });
+
+    write.mock.restore();
 
     //Test db failure
     db.mock.mockImplementation(async () => {
