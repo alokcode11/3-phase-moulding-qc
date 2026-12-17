@@ -67,8 +67,34 @@ async function startLoginSession(req, userId) {
 
 // Return only the profile verified by requireAuth.
 export function getMe(req, res) {
-  return res.status(200).json({
-    success: true,
-    user: req.user,
-  });
+    return res.status(200).json({
+        success: true,
+        user: req.user,
+    });
+}
+
+export async function logout(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    // Reject simple cross-site form submissions.
+    if (req.get("X-QC-Request") !== "1") {
+        return res.status(403).json({ success: false });
+    }
+
+    try {
+        // Only destroy an existing authenticated session.
+        if (req.session.userId) {
+            await promisify(req.session.destroy).call(req.session);
+        }
+
+        res.clearCookie("moulding.sid", { path: "/" });
+        return res.status(204).end();
+
+    } catch {
+        // Allow retry if the store could not confirm deletion.
+        return res.status(500).json({
+            success: false,
+            message: "Unable to log out.",
+        });
+    }
 }
