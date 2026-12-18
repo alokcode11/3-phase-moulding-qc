@@ -1,10 +1,20 @@
-// Share one restoration attempt between callers in this tab.
 let pending;
 
-// Prevent duplicate simultaneous session restoration requests.
+// Share one check in this tab and queue checks across supported tabs.
 export function restoreSession() {
     if (!pending) {
-        pending = restore().finally(() => {
+        const locks = globalThis.navigator?.locks;
+
+        // Coordinate authentication checks between browser tabs.
+        const task = locks
+            ? locks.request(
+                "moulding-qc-session",
+                () => restore()
+            )
+            : restore();
+
+        // Release the current request after completion.
+        pending = task.finally(() => {
             pending = undefined;
         });
     }
@@ -12,7 +22,7 @@ export function restoreSession() {
     return pending;
 }
 
-// Check the current session and renew only when necessary.
+// Verify the existing session and renew only when necessary.
 async function restore() {
     const base =
         import.meta.env?.VITE_API_URL ||
@@ -22,20 +32,22 @@ async function restore() {
                 : ""
         );
 
-    // Allow the browser to manage authentication cookies.
+    // Prevent stalled requests from blocking other browser tabs.
     const options = {
         credentials: "include",
-
         cache: "no-store",
+        signal: AbortSignal.timeout(20000),
     };
 
-    // Verify the existing authenticated session.
-    let response = await fetch(
+    // Retrieve current authentication information.
+    const check = () => fetch(
         base + "/api/auth/me",
         options
     );
 
-    // Attempt renewal only after authentication failure.
+    let response = await check();
+
+    // Attempt renewal after authentication failure.
     if (response.status === 401) {
         response = await fetch(
             base + "/api/auth/renew",
@@ -49,17 +61,24 @@ async function restore() {
                 },
             }
         );
+
+        // Another tab may have already restored the session.
+        // Verify authentication once without creating a retry loop.
+        if (response.status === 409) {
+            response = await check();
+        }
     }
 
-    // No valid session or trusted credential remains.
+    // Return signed-out status when authentication is unavailable.
     if (response.status === 401) {
         return null;
     }
 
-    // Keep server failures separate from authentication failures.
+    // Keep server errors separate from authentication failures.
     if (!response.ok) {
         throw new Error("Unable to restore session");
     }
 
+    // Return the verified employee profile.
     return (await response.json()).user;
 }

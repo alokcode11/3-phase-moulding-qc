@@ -100,3 +100,101 @@ test("does not renew on server failure or loop on rejection", async t => {
         3
     );
 });
+
+// Test 3: Another tab may have renewed between /me and /renew.
+test("rechecks the session once after 409", async t => {
+    const calls = [];
+
+    t.mock.method(
+        globalThis,
+        "fetch",
+        async url => {
+            calls.push(url);
+
+            // Simulate an expired session.
+            if (calls.length === 1) {
+                return new Response(null, {
+                    status: 401,
+                });
+            }
+
+            // Simulate authentication restored by another tab.
+            if (calls.length === 2) {
+                return new Response(null, {
+                    status: 409,
+                });
+            }
+
+            // Return the restored authenticated employee.
+            return Response.json({
+                user: {
+                    name: "QA",
+                },
+            });
+        }
+    );
+
+    const user = await restoreSession();
+
+    assert.deepEqual(user, {
+        name: "QA",
+    });
+
+    // Verify exactly one additional session check.
+    assert.deepEqual(calls, [
+        "/api/auth/me",
+        "/api/auth/renew",
+        "/api/auth/me",
+    ]);
+});
+
+// Test 4: Separate module instances simulate two browser tabs.
+test("two tabs renew only once", {
+    skip: !globalThis.navigator?.locks,
+}, async t => {
+    const tab = await import(
+        "../src/session.js?tab=2"
+    );
+
+    let active = false;
+
+    let renewals = 0;
+
+    // Simulate a shared browser authentication state.
+    t.mock.method(
+        globalThis,
+        "fetch",
+        async url => {
+            if (url.endsWith("/renew")) {
+                renewals++;
+
+                active = true;
+            }
+
+            return active
+                ? Response.json({
+                    user: {
+                        name: "QA",
+                    },
+                })
+                : new Response(null, {
+                    status: 401,
+                });
+        }
+    );
+
+    // Request authentication from two tabs simultaneously.
+    const users = await Promise.all([
+        restoreSession(),
+        tab.restoreSession(),
+    ]);
+
+    // Only one renewal should be required.
+    assert.equal(renewals, 1);
+
+    // Both tabs should receive authenticated user details.
+    assert.deepEqual(users, [
+        { name: "QA" },
+        { name: "QA" },
+    ]);
+});

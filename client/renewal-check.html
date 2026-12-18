@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>QC Authentication Test</title>
+</head>
+<body>
+
+    <h2>Trusted Device Login</h2>
+
+    <form id="loginForm">
+        <input type="email" id="email"
+            placeholder="Email" required>
+
+        <br><br>
+
+        <input type="password" id="password"
+            placeholder="Password" required>
+
+        <br><br>
+
+        <button type="submit">
+            Login with Remember Me
+        </button>
+    </form>
+
+    <p id="status"></p>
+
+    <script>
+        const form = document.getElementById("loginForm");
+        const status = document.getElementById("status");
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+
+            form.reset();
+
+            try {
+                const response = await fetch(
+                    "http://localhost:5000/api/auth/login",
+                    {
+                        method: "POST",
+                        credentials: "include",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-QC-Request": "1"
+                        },
+                        body: JSON.stringify({
+                            email,
+                            password,
+                            rememberMe: true
+                        })
+                    }
+                );
+
+                if (response.ok) {
+                    window.location.href = "/";
+                } else {
+                    status.textContent =
+                        "Login failed: " + response.status;
+                }
+            } catch {
+                status.textContent = "Cannot connect to backend";
+            }
+        });
+    </script>
+
+</body>
+</html>
