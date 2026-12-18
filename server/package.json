@@ -4,11 +4,12 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test",
-    "dev": "nodemon src/server.js",
-    "start": "node src/server.js",
-    "seed:admin": "node src/scripts/seed-admin.js"
-  },
+  "test": "node --test",
+  "dev": "nodemon src/server.js",
+  "start": "node src/server.js",
+  "seed:admin": "node src/scripts/seed-admin.js",
+  "init:trusted-devices": "node src/scripts/init-trusted-devices.js"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
