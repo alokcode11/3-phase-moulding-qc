@@ -53,3 +53,36 @@ export async function registerTrustedDevice(userId, policy) {
         expires: device.idleExpiresAt,
     };
 }
+
+// Revoke browser credentials even if the short session expired.
+export async function revokeDevice(token, deviceId) {
+    const tokenHash = hashDeviceToken(token);
+
+    const matches = [];
+
+    if (tokenHash) {
+        matches.push({ tokenHash });
+    }
+
+    if (deviceId) {
+        matches.push({ _id: deviceId });
+    }
+
+    // Skip database operations without valid identifiers.
+    if (!matches.length) {
+        return;
+    }
+
+    // Mark matching active device credentials as revoked.
+    await Device.updateMany(
+        {
+            revokedAt: null,
+            $or: matches,
+        },
+        {
+            $set: {
+                revokedAt: new Date(),
+            },
+        }
+    );
+}

@@ -8,6 +8,10 @@ import createApp from "../src/app.js";
 import User from "../src/modules/users/user.model.js"
 import { hashPassword } from "../src/utils/password.js"
 
+import Device from "../src/modules/auth/trusted-device.model.js";
+
+import { hashDeviceToken, } from "../src/utils/device-token.js";
+
 
 test("Login HTTP response", async (t) => {
 
@@ -392,5 +396,118 @@ test("GET /me checks live permissions and revokes inactive sessions", async (t) 
 
         // Reject subsequent attempts with the old cookie.
         assert.equal((await me(cookie)).status, 401);
+    });
+
+    await t.test("remembered login and logout", async (t) => {
+        // Mock trusted device database operations.
+        const insert = t.mock.method(
+            Device.collection,
+            "insertOne",
+            async () => ({ acknowledged: true })
+        );
+
+        const revoke = t.mock.method(
+            Device.collection,
+            "updateMany",
+            async () => ({
+                acknowledged: true,
+                modifiedCount: 1,
+            })
+        );
+
+        // Send login requests with different device preferences.
+        const signIn = rememberMe => fetch(url + "/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                ...input,
+                rememberMe,
+            }),
+        });
+
+        // Standard login must not register a trusted device.
+        const normal = await signIn(false);
+
+        assert.equal(normal.status, 200);
+        assert.equal(insert.mock.callCount(), 0);
+
+        // Verify persistent login registration.
+        const trusted = await signIn(true);
+
+        assert.equal(trusted.status, 200);
+
+        const cookies = trusted.headers.getSetCookie();
+
+        const header = cookies.find(
+            h => h.startsWith("moulding.device=")
+        );
+
+        assert.ok(
+            header &&
+            header.includes("HttpOnly") &&
+            header.includes("Expires=")
+        );
+
+        assert.equal(insert.mock.callCount(), 1);
+
+        // Verify secure token storage.
+        const token = header.split(";")[0].split("=")[1];
+
+        const doc = insert.mock.calls[0].arguments[0];
+
+        assert.ok(
+            doc.tokenHash === hashDeviceToken(token)
+        );
+
+        assert.ok(!(await trusted.text()).includes(token));
+
+        // Send both cookies and verify server-side revocation.
+        const cookie = cookies
+            .map(h => h.split(";")[0])
+            .join("; ");
+
+        const out = await fetch(url + "/logout", {
+            method: "POST",
+            headers: {
+                cookie,
+                "X-QC-Request": "1",
+            },
+        });
+
+        assert.equal(out.status, 204);
+
+        assert.ok(
+            out.headers.getSetCookie().some(
+                h => h.startsWith("moulding.device=;")
+            )
+        );
+
+        assert.equal(revoke.mock.callCount(), 1);
+
+        assert.ok(
+            revoke.mock.calls[0].arguments[0]
+                .$or[0].tokenHash === doc.tokenHash
+        );
+
+        // Reject the destroyed session.
+        
+        assert.equal((await me(cookie)).status, 401);
+
+        // A failed session save must revoke the new device.
+        t.mock.method(
+            store,
+            "set",
+            (sid, data, done) => done(new Error("Mock outage"))
+        );
+
+        const failed = await signIn(true);
+
+        assert.equal(failed.status, 500);
+
+        assert.ok(!failed.headers.has("set-cookie"));
+
+        assert.equal(revoke.mock.callCount(), 2);
     });
 });

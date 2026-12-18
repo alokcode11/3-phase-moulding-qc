@@ -1,6 +1,21 @@
 import { promisify } from "node:util";
 import { ZodError } from "zod";
 import { authenticateUser } from "./auth.service.js";
+import { parse } from "cookie";
+
+import {
+    registerTrustedDevice,
+    revokeDevice,
+} from "./trusted-device.service.js";
+
+const key = "moulding.device";
+
+const path = "/api/auth";
+
+// Read the persistent device cookie.
+function currentToken(req) {
+    return parse(req.headers.cookie ?? "")[key];
+}
 
 export async function login(req, res) {
     // Keep authentication responses out of caches.
@@ -18,8 +33,32 @@ export async function login(req, res) {
             });
         }
 
-        // Create a fresh authenticated session.
-        await startLoginSession(req, user.id);
+        // Replace any trust previously held by this browser.
+        const old = currentToken(req);
+
+        await revokeDevice(old, req.session.deviceId);
+
+        // Create a session with the validated device preference.
+        const device = await startLoginSession(
+            req,
+            user.id,
+            req.body.rememberMe === true
+        );
+
+        // Issue a persistent cookie only after successful registration.
+        if (device) {
+            res.cookie(key, device.token, {
+                path,
+                httpOnly: true,
+                sameSite: "lax",
+                secure: req.session.cookie.secure,
+                expires: device.expires,
+            });
+
+        } else if (old) {
+            // Remove previous trust when standard login is selected.
+            res.clearCookie(key, { path });
+        }
 
         // Return safe user details after session creation.
         return res.status(200).json({
@@ -45,21 +84,42 @@ export async function login(req, res) {
 }
 
 // Create and persist a fresh authenticated session.
-async function startLoginSession(req, userId) {
+async function startLoginSession(req, userId, remember) {
+    let device;
+
     try {
-        // Replace the previous session ID.
+        // Rotate the session ID after authentication.
         await promisify(req.session.regenerate).call(req.session);
 
-        // Store required authentication information.
         req.session.userId = userId;
         req.session.authenticatedAt = Date.now();
 
-        // Confirm session storage before returning HTTP 200.
+        // Register only after successful credential verification.
+        if (remember) {
+            device = await registerTrustedDevice(
+                userId,
+                req.app.locals.devicePolicy
+            );
+
+            req.session.deviceId = device.deviceId;
+        }
+
+        // Confirm session persistence before issuing cookies.
         await promisify(req.session.save).call(req.session);
 
+        return device;
+
     } catch (error) {
-        // Prevent cookie issuance if storage fails.
+        // Never issue a cookie for a failed session write.
         req.session = null;
+
+        // Revoke newly registered trust if session saving fails.
+        if (device) {
+            await revokeDevice(
+                device.token,
+                device.deviceId
+            );
+        }
 
         throw error;
     }
@@ -82,6 +142,15 @@ export async function logout(req, res) {
     }
 
     try {
+        // Revoke persistent authentication before ending the session.
+        const token = currentToken(req);
+
+        await revokeDevice(token, req.session.deviceId);
+
+        // Remove the persistent device cookie.
+        if (token) {
+            res.clearCookie(key, { path });
+        }
         // Only destroy an existing authenticated session.
         if (req.session.userId) {
             await promisify(req.session.destroy).call(req.session);
