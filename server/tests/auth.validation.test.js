@@ -32,3 +32,43 @@ test("rejects invalid login requests", () => {
     assert.equal(loginSchema.safeParse(body).success, false);
   }
 });
+
+// Shared devices must stay untrusted by default.
+test("rememberMe defaults to false", () => {
+    assert.equal(
+        loginSchema.parse(valid).rememberMe,
+        false
+    );
+});
+
+// Accept explicit device preferences.
+test("accepts explicit boolean preferences", () => {
+    for (const rememberMe of [true, false]) {
+        const data = loginSchema.parse({
+            ...valid,
+            rememberMe,
+        });
+
+        assert.equal(data.rememberMe, rememberMe);
+    }
+});
+
+// Reject malformed device preferences.
+test("rejects non-boolean rememberMe values", () => {
+    for (const rememberMe of [
+        "true",
+        "false",
+        1,
+        0,
+        null,
+        {},
+        [],
+    ]) {
+        const result = loginSchema.safeParse({
+            ...valid,
+            rememberMe,
+        });
+
+        assert.equal(result.success, false);
+    }
+});
