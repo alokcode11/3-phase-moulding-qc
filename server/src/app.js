@@ -3,6 +3,7 @@ import cors from "cors";
 import session from "express-session";
 
 import { buildSessionOptions } from "./config/session.js";
+import { buildDevicePolicy } from "./config/device-policy.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 
 // Use MongoDB at runtime and a separate store in tests.
@@ -38,6 +39,9 @@ export default function createApp(store, env = process.env) {
 
     // Make the configured lifetime available to authentication middleware.
     app.locals.sessionLimitMs = options.cookie.maxAge;
+
+    // Validate trusted device settings during application startup.
+    app.locals.devicePolicy = buildDevicePolicy(env);
 
     // Attach session middleware before authentication routes.
     app.use(session(options));
