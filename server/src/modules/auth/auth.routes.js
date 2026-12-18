@@ -1,6 +1,12 @@
 import { Router } from "express";
 
-import { login, getMe, logout } from "./auth.controller.js";
+import {
+    login,
+    getMe,
+    logout,
+    renew,
+} from "./auth.controller.js";
+
 import { requireAuth } from "./auth.middleware.js";
 
 // Create authentication router.
@@ -9,10 +15,13 @@ const router = Router();
 // Verify credentials and create a session.
 router.post("/login", login);
 
-// End the current session and clear its cookie.
+// End the session and revoke device trust.
 router.post("/logout", logout);
 
-// Retrieve the authenticated user.
+// Retrieve authenticated user information.
 router.get("/me", requireAuth, getMe);
+
+// Restore an expired session using a trusted device.
+router.post("/renew", renew);
 
 export default router;

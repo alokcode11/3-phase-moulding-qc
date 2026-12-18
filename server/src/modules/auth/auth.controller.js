@@ -2,6 +2,7 @@ import { promisify } from "node:util";
 import { ZodError } from "zod";
 import { authenticateUser } from "./auth.service.js";
 import { parse } from "cookie";
+import { rotateDevice } from "./renewal.service.js";
 
 import {
     registerTrustedDevice,
@@ -164,6 +165,118 @@ export async function logout(req, res) {
         return res.status(500).json({
             success: false,
             message: "Unable to log out.",
+        });
+    }
+}
+
+// Restore authentication using a trusted device credential.
+export async function renew(req, res) {
+    // Prevent authentication response caching.
+    res.set("Cache-Control", "no-store");
+
+    // Require the application security header.
+    if (req.get("X-QC-Request") !== "1") {
+        return res.status(403).json({
+            success: false,
+        });
+    }
+
+    // Prevent unnecessary renewal of an existing session.
+    if (req.session.userId) {
+        return res.status(409).json({
+            success: false,
+            message: "Session already exists.",
+        });
+    }
+
+    let device;
+
+    try {
+        // Verify the trusted device and rotate its credential.
+        device = await rotateDevice(
+            currentToken(req),
+            req.app.locals.devicePolicy
+        );
+
+        // Reject missing, expired or revoked credentials.
+        if (!device) {
+            // Avoid clearing a valid parallel renewal cookie.
+            return res.status(401).json({
+                success: false,
+                message: "Authentication required.",
+            });
+        }
+
+        // Generate a fresh session ID.
+        await promisify(
+            req.session.regenerate
+        ).call(req.session);
+
+        // Store only required authentication information.
+        req.session.userId = device.user.id;
+
+        req.session.deviceId = device.deviceId;
+
+        req.session.authenticatedAt = Date.now();
+
+        // Confirm session persistence before issuing cookies.
+        await promisify(
+            req.session.save
+        ).call(req.session);
+
+        // Issue the rotated persistent cookie.
+        res.cookie(key, device.token, {
+            path,
+
+            httpOnly: true,
+
+            sameSite: "lax",
+
+            secure: req.session.cookie.secure,
+
+            expires: device.expires,
+        });
+
+        // Expose only the approved user profile.
+        return res.status(200).json({
+            success: true,
+            user: device.user,
+        });
+
+    } catch {
+        // Attempt cleanup if session creation fails after rotation.
+        if (device) {
+            const failed = req.session;
+
+            req.session = null;
+
+            // Attempt both cleanup operations independently.
+            const cleanup = await Promise.allSettled([
+                revokeDevice(
+                    device.token,
+                    device.deviceId
+                ),
+
+                failed
+                    ? promisify(failed.destroy).call(failed)
+                    : Promise.resolve(),
+            ]);
+
+            // Never log authentication credentials.
+            if (
+                cleanup.some(
+                    item => item.status === "rejected"
+                )
+            ) {
+                console.error(
+                    "Session renewal cleanup failed"
+                );
+            }
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to renew session.",
         });
     }
 }

@@ -1,15 +1,52 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+
+import { restoreSession } from "./session.js";
+import heroImg from "./assets/hero.png";
+import reactLogo from "./assets/react.svg";
+import viteLogo from "./assets/vite.svg";
+import "./App.css";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [count, setCount] = useState(0);
+
+  // Display temporary authentication status during development.
+  const [status, setStatus] = useState("Checking session…");
+
+  useEffect(() => {
+    let active = true;
+
+    // Restore authentication when the application opens.
+    async function check() {
+      try {
+        const user = await restoreSession();
+
+        if (active) {
+          setStatus(user ? "Signed in" : "Signed out");
+        }
+      } catch {
+        if (active) {
+          setStatus("Session check unavailable");
+        }
+      }
+    }
+
+    check();
+
+    // Recheck authentication when the browser regains focus.
+    window.addEventListener("focus", check);
+
+    // Remove event listeners when the component unmounts.
+    return () => {
+      active = false;
+
+      window.removeEventListener("focus", check);
+    };
+  }, []);
 
   return (
     <>
       <section id="center">
+        <p role="status">{status}</p>
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
           <img src={reactLogo} className="framework" alt="React logo" />
@@ -116,7 +153,7 @@ function App() {
       <div className="ticks"></div>
       <section id="spacer"></section>
     </>
-  )
+  );
 }
 
-export default App
+export default App;

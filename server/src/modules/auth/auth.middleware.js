@@ -1,8 +1,12 @@
 import { promisify } from "node:util";
 
 import User from "../users/user.model.js";
+
 import { ROLE_VALUES } from "../../constants/roles.js";
 
+import { deviceAllowed } from "./renewal.service.js";
+
+// Verify session validity, employee status and device trust.
 export async function requireAuth(req, res, next) {
     // Prevent caching of authenticated responses.
     res.set("Cache-Control", "no-store");
@@ -13,7 +17,7 @@ export async function requireAuth(req, res, next) {
         message: "Authentication required.",
     });
 
-    // Retrieve the authenticated user ID from the session.
+    // Retrieve the authenticated user ID.
     const id = req.session?.userId;
 
     if (!id) {
@@ -21,38 +25,54 @@ export async function requireAuth(req, res, next) {
     }
 
     try {
-        // Enforce both the original login limit and the current policy.
+        // Enforce original and current session policies.
         const start = req.session.authenticatedAt;
+
         const original = req.session.cookie.originalMaxAge;
+
         const limit = req.app.locals.sessionLimitMs;
+
         const now = Date.now();
 
         // Reject invalid timestamps and expired sessions.
         const validTime =
-            Number.isSafeInteger(start) && start > 0 && start <= now &&
-            Number.isSafeInteger(original) && original > 0 &&
-            Number.isSafeInteger(limit) && limit > 0 &&
+            Number.isSafeInteger(start) &&
+            start > 0 &&
+            start <= now &&
+            Number.isSafeInteger(original) &&
+            original > 0 &&
+            Number.isSafeInteger(limit) &&
+            limit > 0 &&
             now - start < Math.min(original, limit);
 
-        // Read current permissions only for valid sessions.
+        // Read current permissions for valid sessions.
         const user =
             validTime &&
-                typeof id === "string" && /^[a-f0-9]{24}$/i.test(id)
+            typeof id === "string" &&
+            /^[a-f0-9]{24}$/i.test(id)
                 ? await User.findById(id)
                     .select("name role isActive")
                     .lean()
                 : null;
 
-        // Reject deleted, inactive or invalid accounts.
+        // Reject inactive accounts, invalid roles and revoked devices.
         if (
             user?.isActive !== true ||
-            !ROLE_VALUES.includes(user.role)
+            !ROLE_VALUES.includes(user.role) ||
+            !(await deviceAllowed(
+                req.session,
+                req.app.locals.devicePolicy
+            ))
         ) {
-            // Invalidate the current session.
-            await promisify(req.session.destroy).call(req.session);
+            // Destroy the invalid session.
+            await promisify(
+                req.session.destroy
+            ).call(req.session);
 
             // Remove the invalid session cookie.
-            res.clearCookie("moulding.sid", { path: "/" });
+            res.clearCookie("moulding.sid", {
+                path: "/",
+            });
 
             return deny();
         }
