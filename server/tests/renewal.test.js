@@ -192,6 +192,35 @@ async function setup(t) {
             };
         }
 
+        // Simulate matching previously consumed credentials.
+        const history = doc.usedTokenHashes ??= [];
+
+        if (
+            filter.usedTokenHashes &&
+            !history.includes(filter.usedTokenHashes)
+        ) {
+            return {
+                acknowledged: true,
+                modifiedCount: 0,
+            };
+        }
+
+        // Simulate the maximum permitted history size.
+        if (
+            filter["usedTokenHashes.8191"] &&
+            history.length >= 8192
+        ) {
+            return {
+                acknowledged: true,
+                modifiedCount: 0,
+            };
+        }
+
+        // Simulate atomic credential history updates.
+        if (update.$push) {
+            history.push(update.$push.usedTokenHashes);
+        }
+
         Object.assign(doc, update.$set);
 
         return {
@@ -266,8 +295,8 @@ test("rejects missing header or invalid cookies before DB access", async t => {
     assert.equal(reads.mock.callCount(), 0);
 });
 
-// Test 3: Verify rotation, concurrent requests and revocation.
-test("one renewal wins, stale cookie fails, live revocation blocks me", async t => {
+// Test 3: Verify successful rotation and live device revocation.
+test("rotation succeeds and live revocation blocks me", async t => {
     const {
         renew,
         me,
@@ -277,22 +306,14 @@ test("one renewal wins, stale cookie fails, live revocation blocks me", async t 
 
     const old = doc.tokenHash;
 
-    // Send two simultaneous renewal requests.
-    const responses = await Promise.all([
-        renew(),
-        renew(),
-    ]);
+    // Perform a successful renewal.
+    const ok = await renew();
 
-    assert.deepEqual(
-        responses.map(r => r.status).sort(),
-        [200, 401]
-    );
-
-    const ok = responses.find(r => r.ok);
+    assert.equal(ok.status, 200);
 
     const headers = ok.headers.getSetCookie();
 
-    // Verify persistent cookie creation.
+    // Verify the persistent authentication cookie.
     assert.ok(
         headers.some(h =>
             /^moulding\.device=td1_/.test(h) &&
@@ -320,17 +341,11 @@ test("one renewal wins, stale cookie fails, live revocation blocks me", async t 
         writes.mock.calls[0].arguments[0].tokenHash === old
     );
 
-    // Reject reuse of the previous credential.
-    assert.equal(
-        (await renew()).status,
-        401
-    );
-
     const cookies = headers
         .map(h => h.split(";")[0])
         .join("; ");
 
-    // Verify the new session.
+    // Verify the new authenticated session.
     assert.equal(
         (await me(cookies)).status,
         200
@@ -393,4 +408,167 @@ test("failed session save revokes the rotated credential", async t => {
     );
 
     assert.ok(doc.revokedAt);
+});
+
+// Test 6: Duplicate renewal must revoke affected device trust.
+test("duplicate renewal revokes the winning device", async t => {
+    const {
+        renew,
+        doc,
+        me,
+    } = await setup(t);
+
+    const responses = await Promise.all([
+        renew(),
+        renew(),
+    ]);
+
+    assert.deepEqual(
+        responses.map(r => r.status).sort(),
+        [200, 401]
+    );
+
+    const ok = responses.find(r => r.ok);
+
+    const cookies = ok.headers
+        .getSetCookie()
+        .map(h => h.split(";")[0])
+        .join("; ");
+
+    // Verify reuse detection.
+    assert.ok(
+        doc.reuseDetectedAt instanceof Date
+    );
+
+    // Reject the session belonging to the revoked device.
+    assert.equal(
+        (await me(cookies)).status,
+        401
+    );
+});
+
+// Test 7: Detect reuse across multiple credential generations.
+test("older token reuse revokes the latest linked session", async t => {
+    const {
+        renew,
+        me,
+        doc,
+    } = await setup(t);
+
+    // Perform the first rotation.
+    const first = await renew();
+
+    const next = first.headers
+        .getSetCookie()
+        .find(h => h.startsWith("moulding.device="))
+        .split(";")[0];
+
+    // Perform the second rotation.
+    const second = await renew(next);
+
+    assert.equal(second.status, 200);
+
+    const cookies = second.headers
+        .getSetCookie()
+        .map(h => h.split(";")[0])
+        .join("; ");
+
+    // Verify the current session is initially valid.
+    assert.equal(
+        (await me(cookies)).status,
+        200
+    );
+
+    assert.equal(
+        doc.usedTokenHashes.length,
+        2
+    );
+
+    // Simulate reuse of the original dummy credential.
+    assert.equal(
+        (await renew()).status,
+        401
+    );
+
+    // Verify automatic device revocation.
+    assert.ok(
+        doc.revokedAt instanceof Date
+    );
+
+    assert.ok(
+        doc.reuseDetectedAt instanceof Date
+    );
+
+    // The latest linked session must also be rejected.
+    assert.equal(
+        (await me(cookies)).status,
+        401
+    );
+});
+
+// Test 8: Unknown credentials must not revoke valid devices.
+test("unknown token cannot revoke a valid device", async t => {
+    const {
+        renew,
+        doc,
+    } = await setup(t);
+
+    const unknown =
+        "moulding.device=" + generateDeviceToken();
+
+    assert.equal(
+        (await renew(unknown)).status,
+        401
+    );
+
+    assert.equal(doc.revokedAt, null);
+
+    // The legitimate device must still work.
+    assert.equal(
+        (await renew()).status,
+        200
+    );
+});
+
+// Test 9: Prevent unlimited credential history growth.
+test("rotation stops at the history limit", async t => {
+    const {
+        renew,
+        doc,
+    } = await setup(t);
+
+    doc.usedTokenHashes = Array(8192)
+        .fill("a".repeat(64));
+
+    const hash = doc.tokenHash;
+
+    assert.equal(
+        (await renew()).status,
+        401
+    );
+
+    assert.ok(doc.tokenHash === hash);
+});
+
+// Test 10: Prevent disclosure of credential history.
+test("history stays hidden in document output", () => {
+    const device = new Device({
+        usedTokenHashes: [
+            "a".repeat(64),
+        ],
+    });
+
+    assert.equal(
+        Device.schema.path("usedTokenHashes")
+            .options.select,
+        false
+    );
+
+    assert.ok(
+        !("usedTokenHashes" in device.toJSON())
+    );
+
+    assert.ok(
+        !("usedTokenHashes" in device.toObject())
+    );
 });

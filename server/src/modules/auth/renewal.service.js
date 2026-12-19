@@ -36,6 +36,27 @@ export async function deviceAllowed(session, policy) {
     return nextIdleExpiry(device, policy) !== null;
 }
 
+// Revoke only the device that previously consumed this digest.
+async function rejectReuse(tokenHash) {
+    const now = new Date();
+
+    await Device.updateOne(
+        {
+            usedTokenHashes: tokenHash,
+            revokedAt: null,
+        },
+        {
+            $set: {
+                revokedAt: now,
+                reuseDetectedAt: now,
+            },
+        }
+    );
+
+    // Return the same result for unknown and reused tokens.
+    return null;
+}
+
 // Verify and rotate an existing trusted device credential.
 export async function rotateDevice(token, policy) {
     const tokenHash = hashDeviceToken(token);
@@ -45,13 +66,18 @@ export async function rotateDevice(token, policy) {
         return null;
     }
 
-    // Find the registered device using its token digest.
+    // Find the active device using the current token digest.
     const device = await Device.findOne({
         tokenHash,
         revokedAt: null,
     }).lean();
 
-    // Reject expired or unavailable devices.
+    // Check whether this was a previously consumed credential.
+    if (!device) {
+        return rejectReuse(tokenHash);
+    }
+
+    // Reject expired devices.
     if (!nextIdleExpiry(device, policy)) {
         return null;
     }
@@ -97,14 +123,20 @@ export async function rotateDevice(token, policy) {
     // Generate a fresh authentication credential.
     const fresh = generateDeviceToken();
 
-    // Only one request can replace this exact token.
-    // Never create a device during renewal.
+    // Rotate the credential and preserve its previous digest
+    // in the same atomic database update.
     const result = await Device.updateOne(
         {
             _id: device._id,
+
             userId: device.userId,
 
             tokenHash,
+
+            // Stop at 8192 rotations instead of forgetting old digests.
+            "usedTokenHashes.8191": {
+                $exists: false,
+            },
 
             revokedAt: null,
 
@@ -129,6 +161,12 @@ export async function rotateDevice(token, policy) {
             },
         },
         {
+            // Preserve the consumed credential digest.
+            $push: {
+                usedTokenHashes: tokenHash,
+            },
+
+            // Replace the current credential and update activity.
             $set: {
                 tokenHash: hashDeviceToken(fresh),
 
@@ -142,9 +180,9 @@ export async function rotateDevice(token, policy) {
         }
     );
 
-    // Reject stale tokens or concurrent renewal attempts.
+    // Investigate credential reuse after a failed conditional update.
     if (result.modifiedCount !== 1) {
-        return null;
+        return rejectReuse(tokenHash);
     }
 
     // Return internal renewal details to the controller.

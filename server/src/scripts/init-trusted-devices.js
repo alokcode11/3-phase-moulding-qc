@@ -51,16 +51,16 @@ try {
         JSON.stringify(i.key) === JSON.stringify(key)
     );
 
-    // Verify all required indexes and critical options.
+    // Verify all required indexes and critical security options.
     if (
         !find({ _id: 1 }) ||
+        !find({ usedTokenHashes: 1 }) ||
         find({ tokenHash: 1 })?.unique !== true ||
         !find({ userId: 1, revokedAt: 1 }) ||
         find({ absoluteExpiresAt: 1 })?.expireAfterSeconds !== 0
     ) {
         throw new Error();
     }
-
     console.log("Trusted device indexes verified.");
 
 } catch (error) {
