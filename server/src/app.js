@@ -4,6 +4,7 @@ import session from "express-session";
 
 import { buildSessionOptions } from "./config/session.js";
 import { buildDevicePolicy } from "./config/device-policy.js";
+import { createRecoveryMailer } from "./config/recovery-mail.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 
 // Use MongoDB at runtime and a separate store in tests.
@@ -42,6 +43,8 @@ export default function createApp(store, env = process.env) {
 
     // Validate trusted device settings during application startup.
     app.locals.devicePolicy = buildDevicePolicy(env);
+
+    app.locals.recoveryMailer = createRecoveryMailer(env);
 
     // Attach session middleware before authentication routes.
     app.use(session(options));

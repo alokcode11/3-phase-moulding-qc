@@ -51,13 +51,14 @@ export async function requireAuth(req, res, next) {
             typeof id === "string" &&
             /^[a-f0-9]{24}$/i.test(id)
                 ? await User.findById(id)
-                    .select("name role isActive")
+                    .select("name role isActive +authVersion")
                     .lean()
                 : null;
 
         // Reject inactive accounts, invalid roles and revoked devices.
         if (
             user?.isActive !== true ||
+            (user.authVersion ?? 0) !== (req.session.authVersion ?? 0) ||
             !ROLE_VALUES.includes(user.role) ||
             !(await deviceAllowed(
                 req.session,

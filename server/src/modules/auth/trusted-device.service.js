@@ -6,7 +6,7 @@ import {
 } from "../../utils/device-token.js";
 
 // Call only after successful login and explicit device opt-in.
-export async function registerTrustedDevice(userId, policy) {
+export async function registerTrustedDevice(userId, policy, authVersion = 0) {
     // Validate the authenticated user's MongoDB ID.
     if (
         typeof userId !== "string" ||
@@ -35,6 +35,7 @@ export async function registerTrustedDevice(userId, policy) {
     // Persist only the digest and wait for database confirmation.
     const device = await Device.create({
         userId,
+        authVersion,
 
         tokenHash: hashDeviceToken(token),
 

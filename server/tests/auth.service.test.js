@@ -35,7 +35,10 @@ test("returns only safe profile fields", async (t) => {
         return record;
     });
 
-    assert.deepEqual(await authenticateUser(input), profile);
+    assert.deepEqual(await authenticateUser(input), {
+        user: profile,
+        authVersion: 0,
+    });
 });
 
 // Test 2: Reject incorrect passwords.

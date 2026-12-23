@@ -84,12 +84,13 @@ export async function rotateDevice(token, policy) {
 
     // Retrieve current employee account information.
     const user = await User.findById(device.userId)
-        .select("name role isActive")
+        .select("name role isActive +authVersion")
         .lean();
 
     // Revoke device access for invalid or inactive accounts.
     if (
         user?.isActive !== true ||
+        (user.authVersion ?? 0) !== (device.authVersion ?? 0) ||
         !ROLE_VALUES.includes(user.role)
     ) {
         await Device.updateOne(
@@ -193,6 +194,7 @@ export async function rotateDevice(token, policy) {
             role: user.role,
         },
 
+        authVersion: user.authVersion ?? 0,
         deviceId: String(device._id),
 
         token: fresh,

@@ -35,6 +35,12 @@ const userSchema = new mongoose.Schema({
     select: false,
   },
 
+  // A password reset invalidates sessions and remembered devices together.
+  authVersion: { type: Number, default: 0, select: false },
+  resetDigest: { type: String, select: false, index: true, sparse: true },
+  resetExpiresAt: { type: Date, select: false },
+  resetRequestedAt: { type: Date, select: false },
+
   role: {
     type: String,
     enum: ROLE_VALUES,
@@ -82,6 +88,10 @@ const userSchema = new mongoose.Schema({
     toJSON: {
         transform: function(document, result) {
             delete result.passwordHash;
+            delete result.authVersion;
+            delete result.resetDigest;
+            delete result.resetExpiresAt;
+            delete result.resetRequestedAt;
             delete result.__v;
             return result;
         }

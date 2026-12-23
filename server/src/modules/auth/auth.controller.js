@@ -24,15 +24,17 @@ export async function login(req, res) {
 
     try {
         // Validate credentials and authenticate the user.
-        const user = await authenticateUser(req.body);
+        const authentication = await authenticateUser(req.body);
 
         // Reject invalid credentials or inactive accounts.
-        if (!user) {
+        if (!authentication) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password.",
             });
         }
+
+        const { user, authVersion } = authentication;
 
         // Replace any trust previously held by this browser.
         const old = currentToken(req);
@@ -43,6 +45,7 @@ export async function login(req, res) {
         const device = await startLoginSession(
             req,
             user.id,
+            authVersion,
             req.body.rememberMe === true
         );
 
@@ -85,7 +88,7 @@ export async function login(req, res) {
 }
 
 // Create and persist a fresh authenticated session.
-async function startLoginSession(req, userId, remember) {
+async function startLoginSession(req, userId, authVersion, remember) {
     let device;
 
     try {
@@ -93,13 +96,15 @@ async function startLoginSession(req, userId, remember) {
         await promisify(req.session.regenerate).call(req.session);
 
         req.session.userId = userId;
+        req.session.authVersion = authVersion;
         req.session.authenticatedAt = Date.now();
 
         // Register only after successful credential verification.
         if (remember) {
             device = await registerTrustedDevice(
                 userId,
-                req.app.locals.devicePolicy
+                req.app.locals.devicePolicy,
+                authVersion
             );
 
             req.session.deviceId = device.deviceId;
@@ -214,6 +219,7 @@ export async function renew(req, res) {
 
         // Store only required authentication information.
         req.session.userId = device.user.id;
+        req.session.authVersion = device.authVersion;
 
         req.session.deviceId = device.deviceId;
 

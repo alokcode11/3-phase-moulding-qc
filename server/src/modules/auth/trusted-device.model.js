@@ -17,6 +17,12 @@ const schema = new mongoose.Schema({
         immutable: true,
     },
 
+    authVersion: {
+        type: Number,
+        default: 0,
+        immutable: true,
+    },
+
     // Store only the hashed authentication token.
     tokenHash: {
         type: String,

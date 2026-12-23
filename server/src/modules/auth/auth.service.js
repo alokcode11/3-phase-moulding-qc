@@ -13,7 +13,7 @@ export async function authenticateUser(input) {
     const { email, password } = loginSchema.parse(input);
 
     // Retrieve only the required user fields.
-    const user = await User.findOne({ email }).select("name role isActive +passwordHash").lean();
+    const user = await User.findOne({ email }).select("name role isActive +passwordHash +authVersion").lean();
 
     const matches = await verifyPassword(
         password,
@@ -23,10 +23,13 @@ export async function authenticateUser(input) {
     if (!matches || user?.isActive !== true) {
         return null;
     }
-    // Only expose fields needed by the session and dashboard.
+    // Keep the version used for this password check out of the public profile.
     return {
-        id: String(user._id),
-        name: user.name,
-        role: user.role,
+        authVersion: user.authVersion ?? 0,
+        user: {
+            id: String(user._id),
+            name: user.name,
+            role: user.role,
+        },
     };
 }
