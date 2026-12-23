@@ -109,3 +109,45 @@ export async function logoutUser() {
     );
   }
 }
+
+async function recoveryRequest(action, body) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/${action}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-QC-Request": "1",
+    },
+    credentials: "omit",
+    cache: "no-store",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    body: JSON.stringify(body),
+  });
+
+  if (response.status === 429) {
+    throw new Error("Too many requests. Please try again in a few minutes.");
+  }
+
+  if (response.status === 400) {
+    throw new Error(action === "forgot-password"
+      ? "Enter a valid @pgel.in email address."
+      : "This link is invalid or has expired. Request a new link.");
+  }
+
+  if (response.status === 503 && action === "forgot-password") {
+    return "support";
+  }
+
+  if (!response.ok || !(await response.json()).success) {
+    throw new Error("Password recovery is unavailable. Contact your system administrator.");
+  }
+
+  return "success";
+}
+
+export function requestPasswordReset(email) {
+  return recoveryRequest("forgot-password", { email });
+}
+
+export function resetPassword(token, password) {
+  return recoveryRequest("reset-password", { token, password });
+}

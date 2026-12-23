@@ -2,6 +2,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
@@ -22,6 +23,7 @@ import Loader from "../components/common/Loader";
 import Button from "../components/common/Button";
 
 function AppRoutes() {
+  const { pathname } = useLocation();
   // ========================================
   // AUTHENTICATION STATE
   // ========================================
@@ -38,6 +40,11 @@ function AppRoutes() {
   // INITIAL SESSION VERIFICATION
   // ========================================
 
+  // Recovery links must also work if another tab has signed in.
+  if (pathname === "/reset-password" || pathname === "/forgot-password") {
+    return <Login recovery={pathname} />;
+  }
+
   if (loading) {
     return (
       <Loader message="Verifying your session..." />
@@ -47,6 +54,10 @@ function AppRoutes() {
   // ========================================
   // SESSION VERIFICATION ERROR
   // ========================================
+
+  if (sessionError && (pathname === "/login" || pathname === "/")) {
+    return <Login />;
+  }
 
   if (sessionError) {
     return (

@@ -16,31 +16,31 @@ import { restoreSession } from "../session";
 
 function AuthProvider({ children }) {
 
-  // Currently authenticated employee
+  // ========================================
+  // AUTHENTICATION STATE
+  // ========================================
+
   const [user, setUser] = useState(null);
 
-  // Initial session verification
   const [loading, setLoading] = useState(true);
 
-  // Session verification errors
   const [sessionError, setSessionError] =
     useState("");
 
-  // Login and logout request status
   const [processing, setProcessing] =
     useState(false);
 
-  // Prevent outdated requests from updating state
+  // Prevent outdated responses
   const requestVersion = useRef(0);
 
   // Prevent duplicate authentication actions
   const actionPending = useRef(false);
 
   // ========================================
-  // VERIFY EXISTING SESSION
+  // SESSION VERIFICATION
   // ========================================
 
-  const checkSession = useCallback(async () => {
+  const checkSession = useCallback(() => {
 
     if (actionPending.current) {
       return;
@@ -48,35 +48,43 @@ function AuthProvider({ children }) {
 
     const version = ++requestVersion.current;
 
-    try {
+    const isCurrent = () =>
+      version === requestVersion.current;
 
-      // Wait for backend session verification
-      const currentUser = await restoreSession();
+    return restoreSession()
 
-      // Ignore outdated responses
-      if (version !== requestVersion.current) {
-        return;
-      }
+      .then((profile) => {
 
-      // Validate authenticated employee details
-      if (
-        currentUser !== null &&
-        (
-          !currentUser?.id ||
-          !currentUser?.name ||
-          !currentUser?.role
-        )
-      ) {
-        throw new Error("Invalid employee profile");
-      }
+        // Ignore outdated responses
+        if (!isCurrent()) {
+          return;
+        }
 
-      setUser(currentUser);
+        // Validate employee profile
+        if (
+          profile !== null &&
+          (
+            !profile?.id ||
+            !profile?.name ||
+            !profile?.role
+          )
+        ) {
+          throw new Error(
+            "Invalid employee profile"
+          );
+        }
 
-      setSessionError("");
+        setUser(profile);
 
-    } catch {
+        setSessionError("");
 
-      if (version === requestVersion.current) {
+      })
+
+      .catch(() => {
+
+        if (!isCurrent()) {
+          return;
+        }
 
         setUser(null);
 
@@ -84,30 +92,34 @@ function AuthProvider({ children }) {
           "Unable to verify your session."
         );
 
-      }
+      })
 
-    } finally {
+      .finally(() => {
 
-      if (version === requestVersion.current) {
-        setLoading(false);
-      }
+        if (isCurrent()) {
+          setLoading(false);
+        }
 
-    }
+      });
 
   }, []);
 
   // ========================================
-  // RESTORE SESSION ON APPLICATION START
+  // APPLICATION STARTUP
   // ========================================
 
   useEffect(() => {
 
-    void checkSession();
+    const controller = requestVersion;
 
     const handleFocus = () => {
       void checkSession();
     };
 
+    // Verify session on initial application load
+    void checkSession();
+
+    // Verify session when tab regains focus
     window.addEventListener(
       "focus",
       handleFocus
@@ -115,7 +127,8 @@ function AuthProvider({ children }) {
 
     return () => {
 
-      requestVersion.current++;
+      // Invalidate outstanding requests
+      controller.current++;
 
       window.removeEventListener(
         "focus",
@@ -222,9 +235,7 @@ function AuthProvider({ children }) {
     loading,
     processing,
     sessionError,
-
     isAuthenticated: Boolean(user),
-
     login,
     logout,
     checkSession,

@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 592" fill="none">
+  <title>Exploded view of a moulded housing and its tool</title>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#c3d8f0"/><stop offset=".35" stop-color="#f8fcff"/>
+      <stop offset=".65" stop-color="#d8eafa"/><stop offset="1" stop-color="#adc9eb"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#83abd6"/><stop offset=".035" stop-color="#d6e7f9"/>
+      <stop offset=".4" stop-color="#9dbfe4"/><stop offset=".83" stop-color="#c4daf1"/>
+      <stop offset="1" stop-color="#8ab2df"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#739dce"/><stop offset=".4" stop-color="#517fb6"/>
+      <stop offset=".79" stop-color="#88acda"/><stop offset="1" stop-color="#5886b8"/>
+    </linearGradient>
+    <linearGradient id="well" x2="0" y2="1">
+      <stop stop-color="#345b88"/><stop offset=".55" stop-color="#719ecc"/>
+      <stop offset="1" stop-color="#bed9fa"/>
+    </linearGradient>
+    <linearGradient id="steel">
+      <stop stop-color="#4375af"/><stop offset=".17" stop-color="#9cb9db"/>
+      <stop offset=".31" stop-color="#f3faff"/><stop offset=".44" stop-color="#d5e9fc"/>
+      <stop offset=".7" stop-color="#739dd4"/><stop offset=".9" stop-color="#426999"/>
+      <stop offset="1" stop-color="#8db4dc"/>
+    </linearGradient>
+    <linearGradient id="plastic" x2="1" y2=".5">
+      <stop stop-color="#3c92ff"/><stop offset=".42" stop-color="#2076f5"/>
+      <stop offset="1" stop-color="#1152cf"/>
+    </linearGradient>
+    <linearGradient id="inside" x2=".1" y2="1">
+      <stop stop-color="#073caa"/><stop offset=".6" stop-color="#1161de"/>
+      <stop offset="1" stop-color="#499efa"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="1" y2="1">
+      <stop stop-color="#a8d8ff"/><stop offset=".35" stop-color="#539aff"/>
+      <stop offset=".66" stop-color="#83c8ff"/><stop offset="1" stop-color="#3a81fb"/>
+    </linearGradient>
+    <linearGradient id="boss">
+      <stop stop-color="#2664df"/><stop offset=".32" stop-color="#499bff"/>
+      <stop offset=".68" stop-color="#1c67e7"/><stop offset="1" stop-color="#073fad"/>
+    </linearGradient>
+    <filter id="shadow" x="-.6" y="-.8" width="2.2" height="2.6">
+      <feGaussianBlur stdDeviation="17"/>
+    </filter>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 4 4 0" stroke="#3e74b8" stroke-width=".7"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto-start-reverse">
+      <path d="M0 1 9 4 0 7Z" fill="#6897d5"/>
+    </marker>
+    <g id="cross" stroke="#6898d8">
+      <path d="M-6 0H6M0-6V6"/>
+    </g>
+    <g id="target">
+      <circle r="12" stroke="#3278ed"/><circle r="4" fill="#2469ed"/>
+    </g>
+    <path id="plate" d="m-258-13 182-123q6-4 14 0L257 5q9 4 0 9L76 136q-6 4-14 0l-320-141q-8-4 0-8Z"/>
+    <g id="block" stroke="#668ec0" stroke-linejoin="round">
+      <path d="M-262-9v43q0 3 5 5L62 180q4 2 7 2v-44L-257-5Z" fill="url(#edge)"/>
+      <path d="M69 182q4 0 8-2L257 58q5-3 5-6V9L69 138Z" fill="url(#side)"/>
+      <path d="M-261-6 63 137v41M75 136V178M257 15v41" stroke="#f2f9ff" opacity=".65"/>
+      <use xlink:href="#plate" fill="url(#surface)"/>
+      <use xlink:href="#plate" transform="scale(.985 .98)" stroke="white"/>
+    </g>
+    <g id="bore" stroke="#587fb0">
+      <ellipse rx="11" ry="5.9" fill="#fff"/>
+      <ellipse cy=".5" rx="9.3" ry="4.7" fill="url(#well)"/>
+      <path d="M-7 2q7-3 14 0" stroke="#426798"/>
+    </g>
+    <g id="pin" stroke="#5b88bc">
+      <ellipse cx="6" cy="2" rx="27" ry="10" fill="#5987c0" opacity=".22" stroke="none"/>
+      <ellipse rx="24" ry="12.2" fill="url(#surface)"/>
+      <ellipse rx="19.5" ry="9.8" fill="#597fb6"/>
+      <path d="M-15 0v-81h30V0a15 7.4 0 0 1-30 0Z" fill="url(#steel)"/>
+      <path d="M-14-67a14 6.6 0 0 0 28 0M-14-71a14 6.6 0 0 0 28 0" stroke-width="2"/>
+      <ellipse cy="-81" rx="15" ry="7.4" fill="url(#surface)"/>
+      <ellipse cy="-81" rx="12.5" ry="5.6" stroke="#fff"/>
+    </g>
+    <g id="port" transform="skewY(24)">
+      <ellipse rx="8" ry="9.9" fill="#dfedfc" stroke="#728fba"/>
+      <ellipse cy=".5" rx="6.8" ry="8.7" fill="url(#well)"/>
+      <ellipse cx="-1.6" cy="-.2" rx="4.7" ry="7.6" fill="#36547d"/>
+    </g>
+    <g id="boss" stroke="#114fc7">
+      <path d="M-12 0v-25h24V0a12 6 0 0 1-24 0Z" fill="url(#boss)"/>
+      <ellipse cy="-25" rx="12" ry="6" fill="url(#rim)" stroke="#97caff"/>
+      <ellipse cy="-25" rx="6" ry="3.2" fill="#0639a8"/>
+    </g>
+    <path id="housing" d="M-145-9-66-62Q-47-75-23-65L140 7Q159 16 141 29L63 81Q45 93 22 83L-141 11Q-161 2-145-9Z"/>
+    <clipPath id="pocket"><use xlink:href="#housing" transform="scale(1.04)"/></clipPath>
+    <clipPath id="interior"><use xlink:href="#housing" transform="scale(.916 .89)"/></clipPath>
+  </defs>
+  <!-- Construction guides and dimension lines -->
+  <g stroke="#709ed7" stroke-width="1">
+    <path opacity=".52" d="M20 281 472 480M253 158 696 354M16 389 335 177M379 511 698 298M25 446 689 2M52 12l605 269M55 137l573 253M445 575 96 420M687 387 385 589"/>
+    <path stroke-dasharray="8 5 2 5" d="M69 68 667 333M336 23 336 253M77 426 604 74M47 355 388 506M291 104v130M624 240v184M429 476v87M98 263v150"/>
+    <path d="M64 270V388M653 328v100M168 84 300 0M387 135 541 32M163 67l68 30M380 13 583 103"/>
+    <path marker-start="url(#arrow)" marker-end="url(#arrow)" d="m221 56 185 82M64 307v67M653 343v76M103 414l306 135M460 544l172-116"/>
+  </g>
+  <g opacity=".85">
+    <use xlink:href="#cross" x="64" y="151"/><use xlink:href="#cross" x="64" y="249"/>
+    <use xlink:href="#cross" x="653" y="226"/><use xlink:href="#cross" x="653" y="122"/>
+    <use xlink:href="#cross" x="164" y="67"/><use xlink:href="#cross" x="583" y="104"/>
+    <use xlink:href="#cross" x="183" y="487"/><use xlink:href="#cross" x="567" y="507"/>
+  </g>
+  <!-- Steel mould base -->
+  <g transform="translate(360 331)" stroke-linejoin="round">
+    <use xlink:href="#plate" y="100" filter="url(#shadow)" fill="#4b84c4" opacity=".39"/>
+    <use xlink:href="#block" transform="translate(0 58) scale(1.035 .98)"/>
+    <g transform="translate(0 49)" fill="#4571a6" stroke="#5a88c8">
+      <path d="M-251-6v16L66 151l187-125V11L66 130Z"/>
+    </g>
+    <use xlink:href="#block" transform="translate(0 14)"/>
+    <use xlink:href="#block"/>
+    <path d="m-260 39 321 142q8 4 14 1L261 56" stroke="#376394" stroke-width="2"/>
+    <path d="m-259 43 320 141q8 4 14 1L261 60" stroke="#fff" opacity=".66"/>
+    <path d="m-265 87 326 145q9 4 18 0l184-124M-263 7 68 153 262 24" stroke="#5283b9" opacity=".58"/>
+    <g>
+      <use xlink:href="#port" x="-224" y="29"/><use xlink:href="#port" x="-196" y="41"/>
+      <use xlink:href="#port" x="3" y="129"/><use xlink:href="#port" x="31" y="141"/>
+      <use xlink:href="#port" transform="translate(113 130) scale(-.8 1)"/>
+      <use xlink:href="#port" transform="translate(138 113) scale(-.8 1)"/>
+      <use xlink:href="#port" transform="translate(220 58) scale(-.8 1)"/>
+      <path d="m-156 40v33l79 35V75Z" fill="#e1eeff" stroke="#6994c9"/>
+      <path d="m-146 61 58 26" stroke="url(#hatch)" stroke-width="11"/>
+    </g>
+    <g transform="matrix(.9 .4 -.75 .5 0 0)" stroke="#789fcd">
+      <rect x="-130" y="-97" width="260" height="194" rx="10" fill="url(#edge)"/>
+      <rect x="-127" y="-94" width="254" height="188" rx="9" fill="url(#surface)" stroke="#fff" stroke-width="2"/>
+      <rect x="-119" y="-85" width="238" height="170" rx="12"/>
+    </g>
+    <use xlink:href="#pin" x="-62" y="-110"/>
+    <use xlink:href="#bore" x="-184" y="-49"/><use xlink:href="#bore" x="-146" y="-74"/>
+    <use xlink:href="#bore" x="14" y="-77"/><use xlink:href="#bore" x="131" y="-24"/>
+    <use xlink:href="#bore" x="-144" y="27"/><use xlink:href="#bore" x="-23" y="81"/>
+    <use xlink:href="#bore" x="139" y="71"/><use xlink:href="#bore" x="172" y="49"/>
+    <g clip-path="url(#pocket)" stroke="#4771a3">
+      <use xlink:href="#housing" transform="scale(1.04)" fill="url(#well)"/>
+      <use xlink:href="#housing" transform="translate(0 25) scale(1.04)" fill="url(#surface)"/>
+      <use xlink:href="#housing" transform="translate(0 20) scale(.78)" fill="url(#edge)"/>
+      <use xlink:href="#housing" transform="translate(0 7) scale(.78)" fill="url(#surface)"/>
+      <use xlink:href="#housing" transform="translate(0 7) scale(.71)" stroke="#86acd4"/>
+      <g transform="matrix(.9 .4 -.75 .5 0 0)" fill="#769cca">
+        <circle cx="-69" cy="-19" r="4"/><circle cx="-69" cy="32" r="4"/>
+        <circle cx="51" cy="1" r="4"/><circle cx="51" cy="50" r="4"/>
+        <circle r="10" stroke="white"/><circle r="6" fill="#36629f"/>
+        <path d="M-53-32v83h83v-83Z" fill="none"/>
+      </g>
+    </g>
+    <use xlink:href="#housing" transform="scale(1.04)" stroke="#3968a7" stroke-width="1.8"/>
+    <use xlink:href="#pin" x="-212" y="-11"/><use xlink:href="#pin" x="212" y="11"/>
+    <use xlink:href="#pin" x="62" y="110"/>
+  </g>
+  <!-- Projected points between the moulding and the cavity -->
+  <path d="M210 141v194M510 155v194M321 74v199M401 197v222" stroke="#2676e9" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <g transform="translate(360 137)" stroke="#0c54c9" stroke-linejoin="round">
+    <use xlink:href="#housing" y="96" fill="#1766e1" filter="url(#shadow)" opacity=".23"/>
+    <use xlink:href="#housing" y="56" fill="#0a46c7"/>
+    <path d="M-151 0v53q0 9 12 14l161 71q13 6 22 4V86Z" fill="url(#plastic)"/>
+    <path d="M44 142q10 0 19-6l78-52q8-6 8-13V19L44 85Z" fill="#0b49bf"/>
+    <path d="M-148 45q1 6 12 11l158 70q20 10 39 0l79-53q6-4 9-11" stroke="#579df6" stroke-width="1.6"/>
+    <path d="m-119 17v44l10 5V21M-11 64v45l9 4V68" fill="url(#boss)" stroke="#1356ca"/>
+    <g transform="translate(-83 53) skewY(24)">
+      <rect width="43" height="17" rx="2" fill="#0a43b9"/>
+      <path d="M2 15h38V2" stroke="#7dbdff" stroke-width="2"/>
+    </g>
+    <path d="M81 79v30m9-36v30m9-36v30m9-36v30m9-36v30" stroke="#032e96" stroke-width="4"/>
+    <path d="M84 79v30m9-36v30m9-36v30m9-36v30m9-36v30" stroke="#3985fc" stroke-width="1.5"/>
+    <use xlink:href="#housing" fill="url(#rim)" stroke="#338afa" stroke-width="2"/>
+    <g clip-path="url(#interior)">
+      <use xlink:href="#housing" transform="scale(.916 .89)" fill="url(#inside)"/>
+      <use xlink:href="#housing" transform="translate(0 37) scale(.916 .89)" fill="url(#plastic)" stroke="#0b4fc2" stroke-width="3"/>
+      <path d="M-71-52v43l34 15v-5l-26-16v-42M12-47v48l-27 18v-7L6-5v-43M65-23v47L38 42v-6l20-16v-46" fill="#459afa" stroke="#7cc0ff" stroke-width="1.6"/>
+      <path d="M-78-4 63 58M-90 9 49 71M-94 19l64-44M-27 53l72-48" stroke="#0c55cc" stroke-width="4"/>
+      <path d="M-78-7 63 55M-90 6 49 68M-94 16l64-44M-27 50l72-48" stroke="#63aeff" stroke-width="2"/>
+      <use xlink:href="#boss" x="-34" y="-16"/><use xlink:href="#boss" x="-97" y="21"/>
+      <use xlink:href="#boss" x="89" y="38"/><use xlink:href="#boss" x="30" y="70"/>
+    </g>
+    <use xlink:href="#housing" transform="scale(.916 .89)" stroke="#a6daff" stroke-width="1.8"/>
+    <path d="M-141 11 22 83q23 10 41-2l78-52" stroke="#d1ebff" stroke-width="2"/>
+  </g>
+  <g stroke="#3179e8" stroke-width="1.5">
+    <path d="M213 148 160 108h-55M511 178l58-44h60M574 399l49 40h65"/>
+    <circle cx="105" cy="108" r="3" fill="#3179e8"/><circle cx="629" cy="134" r="3" fill="#3179e8"/>
+    <circle cx="688" cy="439" r="3" fill="#3179e8"/>
+    <use xlink:href="#target" x="213" y="148"/><use xlink:href="#target" x="511" y="178"/><use xlink:href="#target" x="574" y="399"/>
+  </g>
+</svg>
