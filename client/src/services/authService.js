@@ -1,22 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV
-    ? "http://localhost:5000"
-    : "");
-
-const REQUEST_TIMEOUT = 20000;
-
-// Coordinate authentication changes across tabs.
-function withAuthLock(action) {
-  const locks = globalThis.navigator?.locks;
-
-  return locks
-    ? locks.request(
-        "moulding-qc-session",
-        action
-      )
-    : action();
-}
+import { API_BASE_URL, REQUEST_TIMEOUT, withAuthLock } from "./api.js";
 
 // Authenticate employee.
 export async function loginUser({
@@ -123,6 +105,10 @@ async function recoveryRequest(action, body) {
     body: JSON.stringify(body),
   });
 
+  if (response.status === 403) {
+    throw new Error("Recovery request blocked. Refresh the page and try again.");
+  }
+
   if (response.status === 429) {
     throw new Error("Too many requests. Please try again in a few minutes.");
   }
@@ -137,7 +123,8 @@ async function recoveryRequest(action, body) {
     return "support";
   }
 
-  if (!response.ok || !(await response.json()).success) {
+  const expected = action === "forgot-password" ? 202 : 200;
+  if (response.status !== expected || !(await response.json()).success) {
     throw new Error("Password recovery is unavailable. Contact your system administrator.");
   }
 

@@ -12,7 +12,7 @@ import {
   logoutUser,
 } from "../services/authService";
 
-import { restoreSession } from "../session";
+import { cancelSessionCheck, restoreSession } from "../session";
 
 function AuthProvider({ children }) {
 
@@ -40,106 +40,39 @@ function AuthProvider({ children }) {
   // SESSION VERIFICATION
   // ========================================
 
-  const checkSession = useCallback(() => {
-
-    if (actionPending.current) {
-      return;
-    }
-
+  const checkSession = useCallback(async (options) => {
+    if (actionPending.current) return;
     const version = ++requestVersion.current;
 
-    const isCurrent = () =>
-      version === requestVersion.current;
-
-    return restoreSession()
-
-      .then((profile) => {
-
-        // Ignore outdated responses
-        if (!isCurrent()) {
-          return;
-        }
-
-        // Validate employee profile
-        if (
-          profile !== null &&
-          (
-            !profile?.id ||
-            !profile?.name ||
-            !profile?.role
-          )
-        ) {
-          throw new Error(
-            "Invalid employee profile"
-          );
-        }
-
-        setUser(profile);
-
-        setSessionError("");
-
-      })
-
-      .catch(() => {
-
-        if (!isCurrent()) {
-          return;
-        }
-
-        setUser(null);
-
-        setSessionError(
-          "Unable to verify your session."
-        );
-
-      })
-
-      .finally(() => {
-
-        if (isCurrent()) {
-          setLoading(false);
-        }
-
-      });
-
+    try {
+      const profile = await restoreSession(options);
+      if (version !== requestVersion.current) return;
+      if (profile !== null && (!profile?.id || !profile?.name || !profile?.role)) {
+        throw new Error("Invalid employee profile");
+      }
+      setUser(profile);
+      setSessionError("");
+    } catch {
+      if (version !== requestVersion.current) return;
+      setUser(null);
+      setSessionError("Unable to verify your session.");
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
   }, []);
 
-  // ========================================
-  // APPLICATION STARTUP
-  // ========================================
-
   useEffect(() => {
-
-    const controller = requestVersion;
-
-    const handleFocus = () => {
-      void checkSession();
-    };
-
-    // Verify session on initial application load
-    void checkSession();
-
-    // Verify session when tab regains focus
-    window.addEventListener(
-      "focus",
-      handleFocus
-    );
+    const versions = requestVersion;
+    const verify = () => { void checkSession(); };
+    verify();
+    window.addEventListener("focus", verify);
 
     return () => {
-
-      // Invalidate outstanding requests
-      controller.current++;
-
-      window.removeEventListener(
-        "focus",
-        handleFocus
-      );
-
+      versions.current++;
+      window.removeEventListener("focus", verify);
     };
-
   }, [checkSession]);
 
-  // ========================================
   // RETRY SESSION VERIFICATION
   // ========================================
 
@@ -168,6 +101,7 @@ function AuthProvider({ children }) {
     actionPending.current = true;
 
     requestVersion.current++;
+    cancelSessionCheck();
 
     setProcessing(true);
 
@@ -205,6 +139,7 @@ function AuthProvider({ children }) {
     actionPending.current = true;
 
     requestVersion.current++;
+    cancelSessionCheck();
 
     setProcessing(true);
 

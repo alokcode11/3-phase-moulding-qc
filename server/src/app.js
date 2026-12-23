@@ -5,6 +5,7 @@ import session from "express-session";
 import { buildSessionOptions } from "./config/session.js";
 import { buildDevicePolicy } from "./config/device-policy.js";
 import { createRecoveryMailer } from "./config/recovery-mail.js";
+import adminDeviceRoutes from "./modules/auth/admin-device.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 
 // Use MongoDB at runtime and a separate store in tests.
@@ -51,6 +52,8 @@ export default function createApp(store, env = process.env) {
 
     // Register authentication routes.
     app.use("/api/auth", authRoutes);
+
+    app.use("/api/admin/users", adminDeviceRoutes);
 
     return app;
 }

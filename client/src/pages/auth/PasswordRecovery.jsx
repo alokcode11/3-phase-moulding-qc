@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Copy, LockKeyhole } from "lucide-react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation, useMatch } from "react-router-dom";
 
 import Button from "../../components/common/Button";
 import Input from "../../components/forms/Input";
@@ -46,12 +46,14 @@ function AdminHelp({ email }) {
 function PasswordRecovery() {
   const { pathname, hash, state } = useLocation();
   const [token, setToken] = useState(null);
-  const isReset = pathname === "/reset-password";
+  const isReset = Boolean(useMatch("/reset-password"));
 
   // Start a fresh form even when a second link opens in this same tab.
   // Keep the secret in memory only and remove the fragment from history.
   if (isReset && hash) {
-    const incoming = new URLSearchParams(hash.slice(1)).get("token");
+    const tokens = new URLSearchParams(hash.slice(1)).getAll("token");
+    const incoming = tokens.length === 1 && /^[a-f0-9]{64}$/.test(tokens[0])
+      ? tokens[0] : null;
     if (incoming !== token) setToken(incoming);
     return <Navigate to={pathname} replace />;
   }
@@ -82,7 +84,7 @@ function RecoveryForm({ isReset, token, initialEmail }) {
     try {
       if (isReset) {
         await resetPassword(token, password);
-        await checkSession();
+        void checkSession({ renew: false });
         setResult("changed");
       } else {
         const address = fields.get("email").trim();
@@ -112,10 +114,10 @@ function RecoveryForm({ isReset, token, initialEmail }) {
   } else if (result === "changed") {
     content = (
       <RecoveryMessage title="Password updated">
-        Sign in again with your new password. Your previous sessions have ended.
+        Use your new password the next time you sign in.
       </RecoveryMessage>
     );
-  } else if (isReset && !/^[a-f0-9]{64}$/.test(token)) {
+  } else if (isReset && !token) {
     content = (
       <RecoveryMessage title="Invalid reset link">
         Open the complete link from your email or request a new one.
@@ -159,7 +161,7 @@ function RecoveryForm({ isReset, token, initialEmail }) {
             </>
           ) : <CompanyEmail defaultValue={initialEmail ?? ""} />}
           <Button type="submit" fullWidth loading={pending} icon={ArrowRight}>
-            {isReset ? "Update password" : "Send reset link"}
+            {pending ? "Please wait…" : isReset ? "Update password" : "Send reset link"}
           </Button>
         </form>
       </>

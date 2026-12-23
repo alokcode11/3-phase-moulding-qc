@@ -23,6 +23,16 @@ import Loader from "../components/common/Loader";
 import Button from "../components/common/Button";
 
 function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/forgot-password" element={<Login recovery="forgot" />} />
+      <Route path="/reset-password" element={<Login recovery="reset" />} />
+      <Route path="*" element={<SessionRoutes />} />
+    </Routes>
+  );
+}
+
+function SessionRoutes() {
   const { pathname } = useLocation();
   // ========================================
   // AUTHENTICATION STATE
@@ -39,11 +49,6 @@ function AppRoutes() {
   // ========================================
   // INITIAL SESSION VERIFICATION
   // ========================================
-
-  // Recovery links must also work if another tab has signed in.
-  if (pathname === "/reset-password" || pathname === "/forgot-password") {
-    return <Login recovery={pathname} />;
-  }
 
   if (loading) {
     return (

@@ -1,56 +1,46 @@
+import { API_BASE_URL, REQUEST_TIMEOUT, withAuthLock } from "./services/api.js";
+
 let pending;
 
-// Share one check in this tab and queue checks across supported tabs.
-export function restoreSession() {
-    if (!pending) {
-        const locks = globalThis.navigator?.locks;
-
-        // Coordinate authentication checks between browser tabs.
-        const task = locks
-            ? locks.request(
-                "moulding-qc-session",
-                () => restore()
-            )
-            : restore();
-
-        // Release the current request after completion.
-        pending = task.finally(() => {
-            pending = undefined;
-        });
-    }
-
-    return pending;
+// Login/logout supersede even a shared check in browsers without Web Locks.
+export function cancelSessionCheck() {
+    pending?.controller.abort();
+    pending = undefined;
 }
 
-// Verify the existing session and renew only when necessary.
-async function restore() {
-    const base =
-        import.meta.env?.VITE_API_URL ||
-        (
-            import.meta.env?.DEV
-                ? "http://localhost:5000"
-                : ""
-        );
+// A reset needs a fresh check, never a pre-reset response or device renewal.
+export function restoreSession({ renew = true } = {}) {
+    if (pending && renew) return pending.task;
+    if (!renew) cancelSessionCheck();
 
+    const current = { controller: new AbortController() };
+    current.task = withAuthLock(() => restore(renew, current.controller.signal)).finally(() => {
+        if (pending === current) pending = undefined;
+    });
+    pending = current;
+    return current.task;
+}
+
+async function restore(renew, cancelled) {
     // Prevent stalled requests from blocking other browser tabs.
     const options = {
         credentials: "include",
         cache: "no-store",
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.any([cancelled, AbortSignal.timeout(REQUEST_TIMEOUT)]),
     };
 
     // Retrieve current authentication information.
     const check = () => fetch(
-        base + "/api/auth/me",
+        API_BASE_URL + "/api/auth/me",
         options
     );
 
     let response = await check();
 
     // Attempt renewal after authentication failure.
-    if (response.status === 401) {
+    if (renew && response.status === 401) {
         response = await fetch(
-            base + "/api/auth/renew",
+            API_BASE_URL + "/api/auth/renew",
             {
                 ...options,
 
